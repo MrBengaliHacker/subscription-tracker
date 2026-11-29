@@ -17,6 +17,7 @@ const pool = new Pool({
   connectionString: DATABASE_URL,
   max: 10,
   connectionTimeoutMillis: 5000,
+  ssl: NODE_ENV === "production" ? { rejectUnauthorized: false } : false,
 });
 
 // Verify the database connection

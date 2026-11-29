@@ -393,10 +393,10 @@ export const updateSubscription = async (req, res, next) => {
 
       updates.name = updates.name.trim();
 
-      if (!updates.name) {
+      if (updates.name.length < 2 || updates.name.length > 100) {
         return res.status(400).json({
           success: false,
-          message: "Subscription name cannot be empty",
+          message: "Subscription name must be between 2 and 100 characters",
         });
       }
     }
@@ -415,12 +415,25 @@ export const updateSubscription = async (req, res, next) => {
         });
       }
 
-      updates.price = Number(updates.price);
+      const priceInput = String(updates.price).trim();
 
-      if (!Number.isFinite(updates.price) || updates.price <= 0) {
+      if (!/^\d+(\.\d{1,2})?$/.test(priceInput)) {
         return res.status(400).json({
           success: false,
-          message: "Price must be a positive number",
+          message: "Price must have at most 2 decimal places",
+        });
+      }
+
+      updates.price = Number(priceInput);
+
+      if (
+        !Number.isFinite(updates.price) ||
+        updates.price <= 0 ||
+        updates.price > 99999999.99
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Price must be greater than 0 and within the allowed limit",
         });
       }
     }
@@ -436,13 +449,15 @@ export const updateSubscription = async (req, res, next) => {
 
       if (
         typeof updates.frequency !== "string" ||
-        !validFrequencies.includes(updates.frequency)
+        !validFrequencies.includes(updates.frequency.trim())
       ) {
         return res.status(400).json({
           success: false,
           message: "Invalid subscription frequency",
         });
       }
+
+      updates.frequency = updates.frequency.trim();
     }
 
     // 7. Validate currency
@@ -533,6 +548,13 @@ export const updateSubscription = async (req, res, next) => {
         return res.status(400).json({
           success: false,
           message: "Invalid start date",
+        });
+      }
+
+      if (date > new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: "Start date cannot be in the future",
         });
       }
 

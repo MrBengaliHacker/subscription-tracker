@@ -18,6 +18,9 @@ import errorMiddleware from './middlewares/error.middleware.js';
 
 const app = express();
 
+// Trust reverse proxy (needed for Arcjet rate limiting in production)
+app.set("trust proxy", 1);
+
 // Parse incoming request bodies
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));

@@ -169,6 +169,7 @@ const updateSubscription = async (id, userId, updates) => {
     `;
 
     const { rows } = await client.query(selectQuery, [id, userId]);
+
     const existingSubscription = rows[0];
 
     if (!existingSubscription) {
@@ -202,6 +203,7 @@ const updateSubscription = async (id, userId, updates) => {
 
     if (shouldRecalculate) {
       updateFields.push("renewal_date");
+
       if (existingSubscription.status !== "cancelled") {
         updateFields.push("status");
       }
@@ -224,7 +226,11 @@ const updateSubscription = async (id, userId, updates) => {
       RETURNING *
     `;
 
-    const { rows: updatedRows } = await client.query(updateQuery, values);
+    // 5. Execute update using the same transaction client
+    const { rows: updatedRows } = await client.query(
+      updateQuery,
+      values,
+    );
 
     return updatedRows[0] || null;
   });
