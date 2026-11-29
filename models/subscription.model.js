@@ -169,7 +169,6 @@ const updateSubscription = async (id, userId, updates) => {
     `;
 
     const { rows } = await client.query(selectQuery, [id, userId]);
-
     const existingSubscription = rows[0];
 
     if (!existingSubscription) {
@@ -182,7 +181,7 @@ const updateSubscription = async (id, userId, updates) => {
       ...updates,
     };
 
-    // 3. Recalculate renewal date when necessary
+    // 3. Recalculate renewal date & status when necessary
     const shouldRecalculate =
       fields.includes("frequency") || fields.includes("start_date");
 
@@ -191,40 +190,41 @@ const updateSubscription = async (id, userId, updates) => {
         updatedData.start_date,
         updatedData.frequency,
       );
+
+      if (existingSubscription.status !== "cancelled") {
+        updatedData.status =
+          updatedData.renewal_date < new Date() ? "expired" : "active";
+      }
     }
 
     // 4. Build dynamic UPDATE query
-    const values = fields.map((field) => updatedData[field]);
+    const updateFields = [...fields];
 
-    const setClause = fields
+    if (shouldRecalculate) {
+      updateFields.push("renewal_date");
+      if (existingSubscription.status !== "cancelled") {
+        updateFields.push("status");
+      }
+    }
+
+    const values = updateFields.map((field) => updatedData[field]);
+
+    const setClause = updateFields
       .map((field, index) => `${field} = $${index + 1}`)
       .join(", ");
 
-    if (shouldRecalculate) {
-      values.push(updatedData.renewal_date);
-    }
-
     values.push(id, userId);
-
-    const renewalClause = shouldRecalculate
-      ? `renewal_date = $${values.length - 2},`
-      : "";
 
     const updateQuery = `
       UPDATE subscriptions
       SET ${setClause},
-          ${renewalClause}
           updated_at = NOW()
       WHERE id = $${values.length - 1}
         AND user_id = $${values.length}
       RETURNING *
     `;
 
-    // 5. Execute update using the same transaction client
-    const { rows: updatedRows } = await client.query(
-      updateQuery,
-      values,
-    );
+    const { rows: updatedRows } = await client.query(updateQuery, values);
 
     return updatedRows[0] || null;
   });
